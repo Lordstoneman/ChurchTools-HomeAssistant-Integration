@@ -1,4 +1,4 @@
-# ChurchTools für Home Assistant
+# ChurchTools for Home Assistant
 
 ## Installation
 1. Copy folder `churchtools` to `<config>/custom_components/`.
