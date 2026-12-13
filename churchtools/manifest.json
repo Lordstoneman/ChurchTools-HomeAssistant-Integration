@@ -3,10 +3,10 @@
   "name": "ChurchTools",
   "codeowners": [],
   "config_flow": true,
-  "documentation": "https://github.com/your-name/ha-churchtools",
+  "documentation": "https://github.com/Lordstoneman/ChurchTools-HomeAssistant-Integration/blob/master/README.md",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/your-name/ha-churchtools/issues",
+  "issue_tracker": "https://github.com/Lordstoneman/ChurchTools-HomeAssistant-Integration/issues",
   "requirements": [],
   "version": "0.1.0"
 }
