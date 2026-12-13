@@ -1,0 +1,31 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect ChurchTools",
+        "description": "URL of your instance (e.g. church.church.tools) and a login token (ChurchTools: Person → Permissions → Login token).",
+        "data": {
+          "url": "URL",
+          "token": "Login token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Connection failed",
+      "invalid_auth": "Invalid token or missing permission"
+    },
+    "abort": {
+      "already_configured": "Already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "days_ahead": "Days ahead",
+          "scan_interval": "Update interval (minutes)"
+        }
+      }
+    }
+  }
+}

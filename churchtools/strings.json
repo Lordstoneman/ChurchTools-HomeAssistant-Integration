@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ChurchTools verbinden",
+        "description": "URL deiner Instanz (z. B. gemeinde.church.tools) und ein Login-Token (ChurchTools: Person → Berechtigungen → Login-Token).",
+        "data": { "url": "URL", "token": "Login-Token" }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "invalid_auth": "Token ungültig oder keine Berechtigung"
+    },
+    "abort": { "already_configured": "Bereits konfiguriert" }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "days_ahead": "Tage im Voraus",
+          "scan_interval": "Aktualisierung (Minuten)"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "domain": "churchtools",
+  "name": "ChurchTools",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/your-name/ha-churchtools",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/your-name/ha-churchtools/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
