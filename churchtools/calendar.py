@@ -1,7 +1,7 @@
 """Kalender-Entities: alle Events + nur meine Dienste."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.config_entries import ConfigEntry
@@ -53,12 +53,19 @@ class ChurchToolsCalendar(CoordinatorEntity[ChurchToolsCoordinator], CalendarEnt
         else:
             summary = ev.name
         parts = [p for p in (ev.description, ev.services_text(), ev.link) if p]
+        if ev.all_day:
+            start = dt_util.as_local(ev.start).date()
+            end = dt_util.as_local(ev.end).date()
+            if end <= start:
+                end = start + timedelta(days=1)
+        else:
+            start, end = ev.start, ev.end
         return CalendarEvent(
-            start=ev.start,
-            end=ev.end,
+            start=start,
+            end=end,
             summary=summary,
             description="\n\n".join(parts) or None,
-            uid=str(ev.id),
+            uid=ev.uid or str(ev.id),
         )
 
     @property
@@ -73,7 +80,8 @@ class ChurchToolsCalendar(CoordinatorEntity[ChurchToolsCoordinator], CalendarEnt
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
         events = await self.coordinator.async_fetch_events(
-            start_date.date(), end_date.date()
+            start_date.date() - timedelta(days=1),
+            end_date.date() + timedelta(days=1),
         )
         return [
             self._to_calendar_event(e)

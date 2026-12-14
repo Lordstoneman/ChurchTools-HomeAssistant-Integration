@@ -46,11 +46,14 @@ class ChurchEvent:
     id: int
     name: str
     start: datetime
-    end: datetime
+    end: datetime  # bei ganztägigen Terminen: exklusiv (Mitternacht des Folgetags)
     description: str
     calendar: str
     link: str | None
     services: list[ChurchService] = field(default_factory=list)
+    all_day: bool = False
+    uid: str = ""
+    is_appointment: bool = False
 
     @property
     def my_services(self) -> list[ChurchService]:
@@ -62,6 +65,19 @@ class ChurchEvent:
             mark = " (ich)" if s.is_me else ""
             lines.append(f"{s.service_name}: {s.person_name}{mark}")
         return "\n".join(lines)
+
+
+def _to_dt(raw: str | None, all_day: bool, is_end: bool) -> datetime | None:
+    if not raw:
+        return None
+    if all_day:
+        d = dt_util.parse_date(raw[:10])
+        if d is None:
+            return None
+        if is_end:
+            d += timedelta(days=1)
+        return dt_util.start_of_local_day(d)
+    return dt_util.parse_datetime(raw)
 
 
 class ChurchToolsCoordinator(DataUpdateCoordinator[list[ChurchEvent]]):
@@ -81,6 +97,7 @@ class ChurchToolsCoordinator(DataUpdateCoordinator[list[ChurchEvent]]):
         self.days_ahead: int = entry.options.get(CONF_DAYS_AHEAD, DEFAULT_DAYS_AHEAD)
         self.me_id: int | None = None
         self.service_names: dict[int, str] = {}
+        self.calendar_names: dict[int, str] | None = None
 
     async def _ensure_meta(self) -> None:
         if self.me_id is None:
@@ -92,6 +109,16 @@ class ChurchToolsCoordinator(DataUpdateCoordinator[list[ChurchEvent]]):
                 for s in await self.api.services()
                 if "id" in s
             }
+        if self.calendar_names is None:
+            try:
+                self.calendar_names = {
+                    c["id"]: c.get("name") or c.get("title") or str(c["id"])
+                    for c in await self.api.calendars()
+                    if "id" in c
+                }
+            except ChurchToolsError as err:
+                _LOGGER.warning("Kalenderliste nicht abrufbar: %s", err)
+                self.calendar_names = {}
 
     async def _async_update_data(self) -> list[ChurchEvent]:
         try:
@@ -105,10 +132,32 @@ class ChurchToolsCoordinator(DataUpdateCoordinator[list[ChurchEvent]]):
             raise UpdateFailed(str(err)) from err
 
     async def async_fetch_events(self, start: date, end: date) -> list[ChurchEvent]:
-        """Events im Zeitraum holen (wird auch vom Kalender für beliebige Bereiche genutzt)."""
+        """Events + Kalendertermine im Zeitraum holen."""
         await self._ensure_meta()
         raw_events = await self.api.events(start, end)
         events = [e for raw in raw_events if (e := self._parse_event(raw))]
+
+        # Termine aus dem Kalender-Modul ("Sonstige Veranstaltung" etc.)
+        if self.calendar_names:
+            try:
+                raw_appts = await self.api.appointments(
+                    list(self.calendar_names), start, end
+                )
+            except ChurchToolsError as err:
+                _LOGGER.warning("Kalendertermine nicht abrufbar: %s", err)
+                raw_appts = []
+            seen = {(e.name.strip().lower(), e.start) for e in events}
+            seen_appt: set[tuple[str, datetime]] = set()
+            for raw in raw_appts:
+                appt = self._parse_appointment(raw)
+                if appt is None:
+                    continue
+                key = (appt.name.strip().lower(), appt.start)
+                if key in seen or key in seen_appt:
+                    continue  # schon als Event vorhanden bzw. doppelt geliefert
+                seen_appt.add(key)
+                events.append(appt)
+
         events.sort(key=lambda e: e.start)
         return events
 
@@ -154,4 +203,38 @@ class ChurchToolsCoordinator(DataUpdateCoordinator[list[ChurchEvent]]):
             calendar=calendar,
             link=raw.get("link"),
             services=services,
+            uid=f"event-{raw.get('id', 0)}-{start.isoformat()}",
+        )
+
+    def _parse_appointment(self, raw: dict[str, Any]) -> ChurchEvent | None:
+        base = raw.get("base") or raw
+        calc = raw.get("calculated") or {}
+        all_day = bool(base.get("allDay"))
+        start_raw = calc.get("startDate") or base.get("startDate")
+        end_raw = calc.get("endDate") or base.get("endDate") or start_raw
+        start = _to_dt(start_raw, all_day, is_end=False)
+        if start is None:
+            return None
+        end = _to_dt(end_raw, all_day, is_end=True)
+        if end is None or end <= start:
+            end = start + (timedelta(days=1) if all_day else timedelta(hours=1))
+
+        cal = base.get("calendar") or {}
+        cal_name = (
+            cal.get("name")
+            or cal.get("title")
+            or (self.calendar_names or {}).get(cal.get("id"), "")
+        )
+        appt_id = base.get("id", 0)
+        return ChurchEvent(
+            id=appt_id,
+            name=base.get("title") or base.get("caption") or "Termin",
+            start=start,
+            end=end,
+            description=base.get("information") or "",
+            calendar=cal_name,
+            link=base.get("link"),
+            all_day=all_day,
+            uid=f"appt-{appt_id}-{start.isoformat()}",
+            is_appointment=True,
         )

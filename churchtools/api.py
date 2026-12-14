@@ -1,7 +1,7 @@
 """Minimaler async-Client für die ChurchTools REST-API."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import aiohttp
@@ -24,7 +24,7 @@ class ChurchToolsApi:
             "Accept": "application/json",
         }
 
-    async def _get(self, path: str, params: dict[str, Any] | None = None) -> Any:
+    async def _get(self, path: str, params: Any = None) -> Any:
         try:
             async with self._session.get(
                 f"{self._base}{path}",
@@ -33,7 +33,7 @@ class ChurchToolsApi:
                 timeout=aiohttp.ClientTimeout(total=30),
             ) as resp:
                 if resp.status in (401, 403):
-                    raise ChurchToolsAuthError(f"HTTP {resp.status}")
+                    raise ChurchToolsAuthError(f"HTTP {resp.status} bei {path}")
                 if resp.status >= 400:
                     raise ChurchToolsError(f"HTTP {resp.status} bei {path}")
                 payload = await resp.json(content_type=None)
@@ -63,3 +63,19 @@ class ChurchToolsApi:
             )
             or []
         )
+
+    async def calendars(self) -> list[dict[str, Any]]:
+        return await self._get("/calendars") or []
+
+    async def appointments(
+        self, calendar_ids: list[int], start: date, end: date
+    ) -> list[dict[str, Any]]:
+        params: list[tuple[str, str]] = [
+            ("calendar_ids[]", str(cid)) for cid in calendar_ids
+        ]
+        params += [
+            ("from", start.isoformat()),
+            # +1 Tag Puffer, falls "to" exklusiv gewertet wird; gefiltert wird später
+            ("to", (end + timedelta(days=1)).isoformat()),
+        ]
+        return await self._get("/calendars/appointments", params) or []
