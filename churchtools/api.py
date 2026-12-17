@@ -15,6 +15,10 @@ class ChurchToolsAuthError(ChurchToolsError):
     """Token ungültig oder Berechtigung fehlt."""
 
 
+class ChurchToolsNotFound(ChurchToolsError):
+    """Ressource existiert nicht (z. B. Event ohne Ablaufplan)."""
+
+
 class ChurchToolsApi:
     def __init__(self, session: aiohttp.ClientSession, url: str, token: str) -> None:
         self._session = session
@@ -34,6 +38,8 @@ class ChurchToolsApi:
             ) as resp:
                 if resp.status in (401, 403):
                     raise ChurchToolsAuthError(f"HTTP {resp.status} bei {path}")
+                if resp.status == 404:
+                    raise ChurchToolsNotFound(f"HTTP 404 bei {path}")
                 if resp.status >= 400:
                     raise ChurchToolsError(f"HTTP {resp.status} bei {path}")
                 payload = await resp.json(content_type=None)
@@ -79,3 +85,10 @@ class ChurchToolsApi:
             ("to", (end + timedelta(days=1)).isoformat()),
         ]
         return await self._get("/calendars/appointments", params) or []
+
+    async def agenda(self, event_id: int) -> dict[str, Any] | None:
+        """Ablaufplan eines Events (None, wenn keiner angelegt ist)."""
+        try:
+            return await self._get(f"/events/{event_id}/agenda")
+        except ChurchToolsNotFound:
+            return None

@@ -67,6 +67,65 @@ class ChurchEvent:
         return "\n".join(lines)
 
 
+@dataclass
+class AgendaItem:
+    position: int
+    type: str
+    title: str
+    note: str
+    start: datetime | None
+    duration_min: int | None
+    responsible: list[str]
+    song: dict[str, Any] | None = None
+    before_event: bool = False
+
+    @property
+    def time_text(self) -> str | None:
+        return dt_util.as_local(self.start).strftime("%H:%M") if self.start else None
+
+    def as_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {
+            "position": self.position,
+            "type": self.type,
+            "title": self.title,
+            "time": self.time_text,
+            "start": self.start.isoformat() if self.start else None,
+            "duration_minutes": self.duration_min,
+            "responsible": self.responsible,
+            "note": self.note,
+            "before_event": self.before_event,
+        }
+        if self.song:
+            d["song"] = self.song
+        return d
+
+
+@dataclass
+class Agenda:
+    name: str
+    is_final: bool
+    items: list[AgendaItem]
+
+    def plan_text(self) -> str:
+        lines = []
+        for it in self.items:
+            if it.type == "header":
+                lines.append(f"— {it.title} —")
+                continue
+            prefix = f"{it.time_text} " if it.time_text else ""
+            who = f" ({', '.join(it.responsible)})" if it.responsible else ""
+            lines.append(f"{prefix}{it.title}{who}")
+        return "\n".join(lines)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "final": self.is_final,
+            "plan_text": self.plan_text(),
+            "items": [i.as_dict() for i in self.items],
+        }
+
+
 def _to_dt(raw: str | None, all_day: bool, is_end: bool) -> datetime | None:
     if not raw:
         return None
@@ -98,6 +157,7 @@ class ChurchToolsCoordinator(DataUpdateCoordinator[list[ChurchEvent]]):
         self.me_id: int | None = None
         self.service_names: dict[int, str] = {}
         self.calendar_names: dict[int, str] | None = None
+        self.agendas: dict[int, Agenda | None] = {}
 
     async def _ensure_meta(self) -> None:
         if self.me_id is None:
@@ -123,9 +183,11 @@ class ChurchToolsCoordinator(DataUpdateCoordinator[list[ChurchEvent]]):
     async def _async_update_data(self) -> list[ChurchEvent]:
         try:
             today = dt_util.now().date()
-            return await self.async_fetch_events(
+            events = await self.async_fetch_events(
                 today, today + timedelta(days=self.days_ahead)
             )
+            await self._update_agendas(events)
+            return events
         except ChurchToolsAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except ChurchToolsError as err:
@@ -237,4 +299,82 @@ class ChurchToolsCoordinator(DataUpdateCoordinator[list[ChurchEvent]]):
             all_day=all_day,
             uid=f"appt-{appt_id}-{start.isoformat()}",
             is_appointment=True,
+        )
+
+    # ---- Ablaufplan ---------------------------------------------------------
+
+    def next_event(
+        self, only_mine: bool, events: list[ChurchEvent] | None = None
+    ) -> ChurchEvent | None:
+        """Nächstes Event (nur Event-Modul, nur Events mit Ablaufplan-Möglichkeit)."""
+        now = dt_util.now()
+        for ev in events if events is not None else (self.data or []):
+            if ev.is_appointment or ev.end <= now:
+                continue
+            if only_mine and not ev.my_services:
+                continue
+            return ev
+        return None
+
+    async def async_get_agenda(self, event_id: int) -> Agenda | None:
+        raw = await self.api.agenda(event_id)
+        return self._parse_agenda(raw)
+
+    async def _update_agendas(self, events: list[ChurchEvent]) -> None:
+        agendas: dict[int, Agenda | None] = {}
+        for only_mine in (False, True):
+            ev = self.next_event(only_mine, events)
+            if ev is None or ev.id in agendas:
+                continue
+            try:
+                agendas[ev.id] = await self.async_get_agenda(ev.id)
+            except ChurchToolsError as err:
+                _LOGGER.warning("Ablaufplan für Event %s nicht abrufbar: %s", ev.id, err)
+                agendas[ev.id] = None
+        self.agendas = agendas
+
+    @staticmethod
+    def _parse_agenda(raw: dict[str, Any] | None) -> Agenda | None:
+        if not raw or not isinstance(raw, dict):
+            return None
+        items: list[AgendaItem] = []
+        for it in sorted(raw.get("items") or [], key=lambda i: i.get("position", 0)):
+            resp = it.get("responsible") or {}
+            names: list[str] = []
+            for p in resp.get("persons") or []:
+                person = p.get("person") or {}
+                name = person.get("title") or p.get("name") or person.get("name")
+                if name:
+                    names.append(name)
+            text = resp.get("text")
+            if text and text not in names:
+                names.append(text)
+
+            song = it.get("song") or None
+            song_info = None
+            if isinstance(song, dict):
+                song_info = {
+                    k: song[k]
+                    for k in ("title", "arrangement", "key", "bpm", "songId", "arrangementId")
+                    if song.get(k) is not None
+                } or None
+
+            dur = it.get("duration")
+            items.append(
+                AgendaItem(
+                    position=it.get("position", 0),
+                    type=it.get("type") or "normal",
+                    title=it.get("title") or (song or {}).get("title") or "",
+                    note=it.get("note") or "",
+                    start=dt_util.parse_datetime(it.get("start") or ""),
+                    duration_min=round(dur / 60) if isinstance(dur, (int, float)) else None,
+                    responsible=names,
+                    song=song_info,
+                    before_event=bool(it.get("isBeforeEvent")),
+                )
+            )
+        return Agenda(
+            name=raw.get("name") or "",
+            is_final=bool(raw.get("isFinal")),
+            items=items,
         )

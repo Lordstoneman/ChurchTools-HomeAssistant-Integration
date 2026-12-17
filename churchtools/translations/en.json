@@ -27,5 +27,21 @@
         }
       }
     }
+  },
+  "services": {
+    "get_agenda": {
+      "name": "Get agenda",
+      "description": "Returns the agenda of an event with all its items (time, title, responsible persons, notes, songs).",
+      "fields": {
+        "event_id": {
+          "name": "Event ID",
+          "description": "Optional. Defaults to the next event or your next own service."
+        },
+        "scope": {
+          "name": "Scope",
+          "description": "Only without event ID: next_service = your next service, next_event = next event."
+        }
+      }
+    }
   }
 }

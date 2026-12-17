@@ -1,0 +1,17 @@
+get_agenda:
+  fields:
+    event_id:
+      required: false
+      example: 1234
+      selector:
+        number:
+          min: 1
+          mode: box
+    scope:
+      required: false
+      default: next_service
+      selector:
+        select:
+          options:
+            - next_service
+            - next_event

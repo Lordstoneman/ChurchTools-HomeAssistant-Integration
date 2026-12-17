@@ -24,6 +24,8 @@ async def async_setup_entry(
         [
             NextSensor(coordinator, entry, only_mine=False),
             NextSensor(coordinator, entry, only_mine=True),
+            AgendaSensor(coordinator, entry, only_mine=True),
+            AgendaSensor(coordinator, entry, only_mine=False),
         ]
     )
 
@@ -71,3 +73,60 @@ class NextSensor(CoordinatorEntity[ChurchToolsCoordinator], SensorEntity):
             "my_services": [s.service_name for s in ev.my_services],
             "team": [s.as_dict() for s in ev.services],
         }
+
+
+class AgendaSensor(CoordinatorEntity[ChurchToolsCoordinator], SensorEntity):
+    """Ablaufplan des nächsten Dienstes / Events. State = Anzahl Elemente."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:format-list-numbered"
+
+    def __init__(
+        self, coordinator: ChurchToolsCoordinator, entry: ConfigEntry, only_mine: bool
+    ) -> None:
+        super().__init__(coordinator)
+        self._only_mine = only_mine
+        self._attr_name = (
+            "Ablaufplan nächster Dienst" if only_mine else "Ablaufplan nächstes Event"
+        )
+        self._attr_unique_id = f"{entry.entry_id}_agenda_{'mine' if only_mine else 'all'}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)}, name="ChurchTools"
+        )
+
+    @property
+    def _event(self) -> ChurchEvent | None:
+        return self.coordinator.next_event(self._only_mine)
+
+    @property
+    def _agenda(self):
+        ev = self._event
+        return self.coordinator.agendas.get(ev.id) if ev else None
+
+    @property
+    def native_value(self) -> int | None:
+        if self._event is None:
+            return None
+        agenda = self._agenda
+        return len(agenda.items) if agenda else 0
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        ev = self._event
+        if ev is None:
+            return {}
+        attrs: dict[str, Any] = {
+            "event_id": ev.id,
+            "event_name": ev.name,
+            "event_start": ev.start.isoformat(),
+            "has_agenda": False,
+        }
+        agenda = self._agenda
+        if agenda:
+            attrs.update(
+                has_agenda=True,
+                final=agenda.is_final,
+                plan_text=agenda.plan_text(),
+                items=[i.as_dict() for i in agenda.items],
+            )
+        return attrs

@@ -4,14 +4,19 @@
       "user": {
         "title": "ChurchTools verbinden",
         "description": "URL deiner Instanz (z. B. gemeinde.church.tools) und ein Login-Token (ChurchTools: Person → Berechtigungen → Login-Token).",
-        "data": { "url": "URL", "token": "Login-Token" }
+        "data": {
+          "url": "URL",
+          "token": "Login-Token"
+        }
       }
     },
     "error": {
       "cannot_connect": "Verbindung fehlgeschlagen",
       "invalid_auth": "Token ungültig oder keine Berechtigung"
     },
-    "abort": { "already_configured": "Bereits konfiguriert" }
+    "abort": {
+      "already_configured": "Bereits konfiguriert"
+    }
   },
   "options": {
     "step": {
@@ -19,6 +24,22 @@
         "data": {
           "days_ahead": "Tage im Voraus",
           "scan_interval": "Aktualisierung (Minuten)"
+        }
+      }
+    }
+  },
+  "services": {
+    "get_agenda": {
+      "name": "Ablaufplan abrufen",
+      "description": "Liefert den Ablaufplan eines Events mit allen Elementen (Zeit, Titel, Verantwortliche, Notizen, Songs).",
+      "fields": {
+        "event_id": {
+          "name": "Event-ID",
+          "description": "Optional. Ohne Angabe wird das nächste Event bzw. der nächste eigene Dienst verwendet."
+        },
+        "scope": {
+          "name": "Auswahl",
+          "description": "Nur wenn keine Event-ID angegeben ist: next_service = nächster eigener Dienst, next_event = nächstes Event."
         }
       }
     }
