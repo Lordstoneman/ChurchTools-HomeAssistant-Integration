@@ -41,7 +41,7 @@ class NextSensor(CoordinatorEntity[ChurchToolsCoordinator], SensorEntity):
     ) -> None:
         super().__init__(coordinator)
         self._only_mine = only_mine
-        self._attr_name = "Nächster Dienst" if only_mine else "Nächstes Event"
+        self._attr_name = "Next Service" if only_mine else "Next Event"
         self._attr_unique_id = f"{entry.entry_id}_next_{'mine' if only_mine else 'all'}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)}, name="ChurchTools"
@@ -87,7 +87,7 @@ class AgendaSensor(CoordinatorEntity[ChurchToolsCoordinator], SensorEntity):
         super().__init__(coordinator)
         self._only_mine = only_mine
         self._attr_name = (
-            "Ablaufplan nächster Dienst" if only_mine else "Ablaufplan nächstes Event"
+            "Agenda Next Service" if only_mine else "Agenda Next Event"
         )
         self._attr_unique_id = f"{entry.entry_id}_agenda_{'mine' if only_mine else 'all'}"
         self._attr_device_info = DeviceInfo(

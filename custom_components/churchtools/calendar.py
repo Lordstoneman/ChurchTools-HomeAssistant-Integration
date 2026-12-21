@@ -35,7 +35,7 @@ class ChurchToolsCalendar(CoordinatorEntity[ChurchToolsCoordinator], CalendarEnt
     ) -> None:
         super().__init__(coordinator)
         self._only_mine = only_mine
-        self._attr_name = "Meine Dienste" if only_mine else "Veranstaltungen"
+        self._attr_name = "My Services" if only_mine else "Events"
         self._attr_unique_id = f"{entry.entry_id}_{'mine' if only_mine else 'all'}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},

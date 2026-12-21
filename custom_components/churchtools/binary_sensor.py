@@ -23,7 +23,7 @@ async def async_setup_entry(
 
 class ServiceTodaySensor(CoordinatorEntity[ChurchToolsCoordinator], BinarySensorEntity):
     _attr_has_entity_name = True
-    _attr_name = "Dienst heute"
+    _attr_name = "Service Today"
 
     def __init__(self, coordinator: ChurchToolsCoordinator, entry: ConfigEntry) -> None:
         super().__init__(coordinator)
