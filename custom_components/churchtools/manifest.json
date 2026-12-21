@@ -2,6 +2,7 @@
   "domain": "churchtools",
   "name": "ChurchTools",
   "codeowners": [],
+  "categories": ["productivity_information"],
   "config_flow": true,
   "documentation": "https://github.com/Lordstoneman/ChurchTools-HomeAssistant-Integration/blob/master/README.md",
   "integration_type": "service",
