@@ -16,8 +16,6 @@
 | `sensor.churchtools_next_event` | Same goes for the next event in general  |
 | `binary_sensor.churchtools_service_today` | `on`, if you've got a service today |
 
-(Entity-IDs could change depending on your HA version, ex. `nachster` vs. `naechster`.)
-
 ## Automations
 ```yaml
 # Remind 1 Day prior (Calender-Trigger)
