@@ -1,6 +1,7 @@
 """Config- und Options-Flow."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -56,6 +57,40 @@ class ChurchToolsConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {vol.Required(CONF_URL): str, vol.Required(CONF_TOKEN): str}
             ),
+            errors=errors,
+        )
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]):
+        """Token abgelaufen/widerrufen -> Re-Authentifizierung starten."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None):
+        errors: dict[str, str] = {}
+        entry = self._get_reauth_entry()
+        if user_input is not None:
+            api = ChurchToolsApi(
+                async_get_clientsession(self.hass),
+                entry.data[CONF_URL],
+                user_input[CONF_TOKEN],
+            )
+            try:
+                me = await api.whoami()
+            except ChurchToolsAuthError:
+                errors["base"] = "invalid_auth"
+            except ChurchToolsError:
+                errors["base"] = "cannot_connect"
+            else:
+                # Nur ein Token desselben Accounts akzeptieren
+                await self.async_set_unique_id(f"{entry.data[CONF_URL]}-{me.get('id')}")
+                self._abort_if_unique_id_mismatch(reason="wrong_account")
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_TOKEN: user_input[CONF_TOKEN]}
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required(CONF_TOKEN): str}),
+            description_placeholders={"url": entry.data[CONF_URL]},
             errors=errors,
         )
 

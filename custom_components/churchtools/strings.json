@@ -8,6 +8,13 @@
           "url": "URL",
           "token": "Login-Token"
         }
+      },
+      "reauth_confirm": {
+        "title": "ChurchTools neu authentifizieren",
+        "description": "Das Login-Token für {url} ist ungültig oder abgelaufen. Bitte ein neues Token eingeben (ChurchTools: Person → Berechtigungen → Login-Token).",
+        "data": {
+          "token": "Login-Token"
+        }
       }
     },
     "error": {
@@ -15,7 +22,9 @@
       "invalid_auth": "Token ungültig oder keine Berechtigung"
     },
     "abort": {
-      "already_configured": "Bereits konfiguriert"
+      "already_configured": "Bereits konfiguriert",
+      "reauth_successful": "Re-Authentifizierung erfolgreich",
+      "wrong_account": "Das Token gehört zu einem anderen Account"
     }
   },
   "options": {

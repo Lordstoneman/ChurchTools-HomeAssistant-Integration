@@ -8,6 +8,13 @@
           "url": "URL",
           "token": "Login token"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate ChurchTools",
+        "description": "The login token for {url} is invalid or expired. Please enter a new token (ChurchTools: Person → Permissions → Login token).",
+        "data": {
+          "token": "Login token"
+        }
       }
     },
     "error": {
@@ -15,7 +22,9 @@
       "invalid_auth": "Invalid token or missing permission"
     },
     "abort": {
-      "already_configured": "Already configured"
+      "already_configured": "Already configured",
+      "reauth_successful": "Reauthentication successful",
+      "wrong_account": "The token belongs to a different account"
     }
   },
   "options": {
