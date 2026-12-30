@@ -7,6 +7,11 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, OptionsFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .api import ChurchToolsApi, ChurchToolsAuthError, ChurchToolsError
 from .const import (
@@ -18,6 +23,8 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
+
+TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 def _normalize(url: str) -> str:
@@ -55,7 +62,7 @@ class ChurchToolsConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema(
-                {vol.Required(CONF_URL): str, vol.Required(CONF_TOKEN): str}
+                {vol.Required(CONF_URL): str, vol.Required(CONF_TOKEN): TOKEN_SELECTOR}
             ),
             errors=errors,
         )
@@ -89,7 +96,7 @@ class ChurchToolsConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required(CONF_TOKEN): str}),
+            data_schema=vol.Schema({vol.Required(CONF_TOKEN): TOKEN_SELECTOR}),
             description_placeholders={"url": entry.data[CONF_URL]},
             errors=errors,
         )
